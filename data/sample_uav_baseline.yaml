@@ -1,0 +1,184 @@
+# Anonymous synthetic fixed-wing UAV baseline for coding101-uav-audit.
+# Derived from public textbook reference values; tuned to trigger 2-3 hard redlines including sf_spar < 2.0.
+name: sample_uav_baseline
+description: Anonymous 1.8m fixed-wing electric UAV baseline for red-team audit verification
+
+mission:
+  v_stall_req_ms: 12.0
+  v_cruise_ms: 18.0
+  v_dive_ratio: 1.4
+  oew_max_kg: 4.0
+  mtow_limit_kg: 6.0
+  endurance_req_min: 30.0
+  roc_target_ms: 3.0
+  caliber_mode: bom
+  payload_kg: 1.5
+  payload_x_m: 0.42
+  temperature_c: 25.0
+  altitude_m: 0.0
+  relative_humidity_pct: 55.0
+
+wing:
+  span_m: 1.80
+  aspect_ratio: 6.0
+  taper_ratio: 0.70
+  sweep_qc_deg: 0.0
+  ht_ratio: 0.76
+  eff_mask_m: 0.14
+  delta_alpha_nl_deg: 2.0
+  rib_spacing_m: 0.15
+  x_spar_m: 0.40
+  y_batt_m: 0.0
+  wing_mass_override_kg: 0.55
+
+airfoil:
+  name: NACA 2412
+  thickness_ratio: 0.12
+  max_thickness_xc: 0.30
+  cl_max_2d: 1.45
+  cm0: -0.05
+  alpha_0l_deg: -2.0
+  eta_af: 0.95
+  f_rough: 0.95
+
+flap:
+  name: none
+  delta_cl_max: 0.0
+  mass_kg: 0.0
+  extra_servos: 0
+  delta_cd0: 0.0
+  deflection_deg: 0.0
+  chord_ratio: 0.0
+
+fuselage:
+  width_m: 0.14
+  height_m: 0.14
+  length_m: 1.15
+  shape: box_tapered
+  k_taper: 0.885
+  k_taper_side: 0.85
+  swet_l0_m2: 0.38
+  x_w_root_qc_m: 0.35
+  cd_misc: 0.0025
+
+tail:
+  arm_h_m: 0.65
+  volume_h: 0.50
+  volume_v: 0.045
+  ar_h: 4.0
+  ar_v: 1.8
+  eta_h: 0.90
+  airfoil_name: NACA 0009
+  tc_ratio: 0.09
+  eta_af_t: 0.92
+  cd_t: 0.0068
+  yaw_radius_of_gyration_m: null
+
+gear:
+  name: taildragger_faired
+  dq_m2: 0.00211
+  mass_kg: 0.25
+  mu_asphalt: 0.04
+  mu_grass: 0.08
+  x_main_m: 0.36
+  z_cg_m: 0.24
+
+propulsion:
+  prop_name: generic_14x7
+  diameter_m: 0.3556
+  pitch_m: 0.1778
+  eta_p: 0.72
+  eta_em: 0.80
+  static_thrust_n: 32.0
+  rpm_nominal: 7500.0
+  avionics_power_w: 18.0
+  servo_stall_power_w: 36.0
+  go_around_thrust_factor: 0.75
+
+battery:
+  name: generic_4s2p_10ah
+  capacity_ah: 10.0
+  nominal_voltage_v: 14.8
+  V_0_v: 16.4
+  k_1_v_per_ah: 0.25
+  V_cutoff_v: 12.0
+  mass_kg: 0.80
+  i_max_a: 60.0
+  dcir_ohm: 0.025
+  peukert_n: 1.05
+  peukert_rt_h: 1.0
+  dod: 0.80
+  go_around_ocv_v: 15.0
+
+structure:
+  spar_od_m: 0.024
+  spar_thickness_m: 0.001
+  boom_od_m: 0.028
+  boom_thickness_m: 0.0015
+  boom_length_m: 0.65
+  n_lim_pos: 3.8
+  n_lim_neg: -1.5
+  sf_ult: 1.5
+
+cardboard:
+  flute: B
+  thickness_m: 0.00285
+
+joints:
+  d_pin_m: 0.005
+  t_joint_m: 0.001
+  e_edge_m: 0.015
+  w_tab_m: 0.030
+  n_bolts: 2
+  n_shear: 2
+  clearance_ratio: 0.02
+
+bom_items:
+  - item_id: B01
+    category: airframe
+    name: fuselage_shell
+    est_mass_kg: 0.90
+    measured_mass_kg: 0.92
+    x_arm_m: 0.40
+    formula_rule: fixed
+    provenance: measured
+  - item_id: B02
+    category: wing
+    name: main_wing
+    est_mass_kg: 0.55
+    measured_mass_kg: null
+    x_arm_m: 0.40
+    formula_rule: wing
+    provenance: assumed
+  - item_id: B03
+    category: propulsion
+    name: motor_esc_prop
+    est_mass_kg: 0.45
+    measured_mass_kg: 0.46
+    x_arm_m: 0.12
+    formula_rule: fixed
+    provenance: measured
+  - item_id: B04
+    category: battery
+    name: pack_4s2p_10ah
+    est_mass_kg: 0.80
+    measured_mass_kg: 0.80
+    x_arm_m: 0.35
+    formula_rule: batt
+    provenance: measured
+  - item_id: B05
+    category: avionics
+    name: fc_servos_tail
+    est_mass_kg: 0.55
+    measured_mass_kg: null
+    x_arm_m: 0.62
+    formula_rule: fixed
+    provenance: assumed
+
+fidelity:
+  aerodynamics: L1
+  stability: L1
+  propulsion: L1
+  structures: L1
+  cardboard: L1
+  joints: L1

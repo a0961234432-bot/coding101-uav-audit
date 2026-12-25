@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+
+# coding101-uav-audit pre-commit guard
+# 1. Block .env, keys, spreadsheets, and large files (>2 MB)
+# 2. Run ruff check
+# 3. Run scripts/check_anonymity.py
+
+MAX_BYTES=2097152
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACM)"
+if [ -n "$staged_files" ]; then
+  printf '%s\n' "$staged_files" | while IFS= read -r file; do
+    [ -z "$file" ] && continue
+    base="$(basename "$file")"
+    case "$base" in
+      .env|.env.*|*.env|*.pem|*.key|id_rsa*|*.xlsx|*.xls)
+        printf '[pre-commit BLOCKED] Forbidden file/secret: %s\n' "$file" >&2
+        exit 1
+        ;;
+    esac
+
+    size="$(git cat-file -s ":$file" 2>/dev/null || echo 0)"
+    if [ "$size" -gt "$MAX_BYTES" ]; then
+      printf '[pre-commit BLOCKED] Staged file exceeds 2 MB (%s bytes): %s\n' "$size" "$file" >&2
+      exit 1
+    fi
+  done
+fi
+
+if [ -x ".venv/bin/ruff" ]; then
+  .venv/bin/ruff check src tests scripts
+else
+  uv run --no-sync ruff check src tests scripts
+fi
+
+if [ -x ".venv/bin/python" ]; then
+  .venv/bin/python scripts/check_anonymity.py
+else
+  uv run --no-sync python scripts/check_anonymity.py
+fi

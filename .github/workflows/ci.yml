@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify pre-commit hook executable bit (100755)
+        run: |
+          test -x .githooks/pre-commit
+          git ls-files -s .githooks/pre-commit | grep -q '^100755 '
+
+      - name: Sync locked environment
+        run: uv sync --python 3.13 --locked --extra dev
+
+      - name: Lint (ruff)
+        run: uv run --no-sync ruff check src tests scripts
+
+      - name: JS syntax check
+        run: node --check src/uav_audit/static/app.js
+
+      - name: Anonymity & compliance scan
+        run: uv run --no-sync python scripts/check_anonymity.py
+
+      - name: Tests (pytest)
+        run: uv run --no-sync pytest -q
