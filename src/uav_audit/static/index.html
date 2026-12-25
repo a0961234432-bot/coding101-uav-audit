@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>coding101-uav-audit 紅隊工程稽核台</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("uav_audit_theme");
+        var theme = saved === "light" || saved === "dark" ? saved : "dark";
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = theme;
+      } catch (_) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div id="sr-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2L3 7v6c0 5 3.8 8.7 9 9 5.2-.3 9-4 9-9V7l-9-5z"></path>
+        <path d="M8.5 12.5l2.5 2.5 4.8-5.2"></path>
+      </svg>
+      <h1 class="app-title">coding101-uav-audit 紅隊工程稽核台</h1>
+    </div>
+
+    <div class="topbar-meta" aria-label="系統狀態與快速操作">
+      <span id="active-mode-badge" class="badge badge-info" data-mode="live_gemini">
+        <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5"></circle>
+          <path d="M8 5v3l2 1.5"></path>
+        </svg>
+        <span class="badge-label">LIVE GEMINI</span>
+      </span>
+
+      <span id="health-badge" class="badge badge-neutral" aria-live="polite">
+        <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 8h2.5l1.5-3.5L8.5 12 10 8h4"></path>
+        </svg>
+        <span class="badge-label">檢查連線中...</span>
+      </span>
+
+      <div class="topbar-actions">
+        <a id="btn-export-report" class="btn btn-secondary" href="/api/report/html" target="_blank" rel="noopener noreferrer">
+          <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5L9.5 2z"></path>
+            <path d="M9.5 2v3.5H13"></path>
+            <path d="M5.5 9h5M5.5 11.5h3.5"></path>
+          </svg>
+          <span>匯出 HTML 報告</span>
+        </a>
+
+        <button type="button" id="btn-revert" class="btn btn-danger-outline" disabled>
+          <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a5 5 0 1 1 1.3 3.4"></path>
+            <path d="M3 3.5V7h3.5"></path>
+          </svg>
+          <span>還原基準機</span>
+        </button>
+
+        <button type="button" id="btn-theme-toggle" class="btn btn-ghost" aria-label="切換深色或淺色主題">
+          <svg class="icon-16 theme-icon-sun" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="3"></circle>
+            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path>
+          </svg>
+          <svg class="icon-16 theme-icon-moon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7z"></path>
+          </svg>
+          <span id="theme-toggle-label">淺色模式</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="main-content">
+    <section class="panel control-strip" aria-labelledby="control-strip-title">
+      <div class="control-strip-header">
+        <h2 id="control-strip-title" class="section-title">紅隊稽核控制列</h2>
+        <span class="meta-text">單一參數 SI 白名單 Fail-Closed 驗證 · 預設口徑 caliber=bom</span>
+      </div>
+
+      <div class="control-strip-body">
+        <div class="control-group mode-group">
+          <span class="field-label" id="mode-group-label">稽核模式</span>
+          <div class="segmented-control" role="radiogroup" aria-labelledby="mode-group-label">
+            <button type="button" id="mode-live" class="seg-btn is-active" role="radio" aria-checked="true" data-mode="live_gemini">
+              Live Gemini (gemini-3.5-flash-lite)
+            </button>
+            <button type="button" id="mode-replay" class="seg-btn" role="radio" aria-checked="false" data-mode="offline_replay">
+              離線重播 (Offline Replay)
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group byok-group" id="byok-group">
+          <label for="gemini-api-key" class="field-label">Gemini BYOK 金鑰（HTTP Header 傳遞）</label>
+          <div class="byok-input-row">
+            <input
+              type="password"
+              id="gemini-api-key"
+              name="gemini_api_key"
+              class="text-input mono"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="輸入 X-Gemini-Api-Key（僅存於本次分頁 sessionStorage）"
+              aria-describedby="byok-security-note"
+            >
+            <button type="button" id="btn-clear-key" class="btn btn-ghost">
+              <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8"></path>
+              </svg>
+              <span>清除金鑰</span>
+            </button>
+          </div>
+          <p id="byok-security-note" class="field-hint">
+            金鑰僅暫存於分頁 sessionStorage，且僅於 Live Gemini 模式經 X-Gemini-Api-Key Header 傳送；絕不寫入 localStorage、URL、JSON 主體或磁碟。
+          </p>
+        </div>
+
+        <div class="control-group run-group">
+          <button type="button" id="btn-run-audit" class="btn btn-primary">
+            <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 3l9 5-9 5V3z"></path>
+            </svg>
+            <span id="btn-run-audit-label">執行紅隊稽核</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="audit-status-bar" class="status-bar" hidden aria-live="polite"></div>
+    </section>
+
+    <div id="infeasible-banner" class="alert-banner alert-danger" role="alert" hidden>
+      <div class="alert-banner-head">
+        <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 2L1.5 13.5h13L8 2z"></path>
+          <path d="M8 6v3.5M8 11.75h.01"></path>
+        </svg>
+        <span class="badge badge-danger">INFEASIBLE</span>
+        <strong>現行修補構型觸發物理不可行警告（非破壞性快照保護中）</strong>
+      </div>
+      <ul id="infeasible-reasons-list" class="alert-list"></ul>
+      <p class="alert-hint">基準機 YAML 檔案未受修改，請點擊頂部「還原基準機」恢復初始狀態。</p>
+    </div>
+
+    <div id="global-feedback" class="alert-banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="panel" id="kpi-panel" aria-labelledby="kpi-panel-title">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h2 id="kpi-panel-title" class="section-title">基準機 vs 現行構型 — KPI 與紅線對照</h2>
+          <span id="config-meta-badge" class="meta-pill mono">sample_uav_baseline · caliber=bom</span>
+        </div>
+        <div class="panel-header-badges">
+          <span id="applied-patches-badge" class="badge badge-info" hidden></span>
+          <span id="overall-redline-badge" class="badge badge-neutral">載入中...</span>
+        </div>
+      </div>
+
+      <div id="kpi-grid" class="kpi-grid" aria-label="關鍵效能指標對照"></div>
+
+      <div id="secondary-kpis" class="secondary-kpis" aria-label="輔助求解遙測指標"></div>
+
+      <div class="redlines-block" id="redlines-panel" aria-label="紅線狀態與變更差異">
+        <div class="redline-col">
+          <div class="redline-col-head">
+            <span class="badge badge-ok">
+              <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.5 8.5l3 3 6-6.5"></path>
+              </svg>
+              <span>已解除紅線</span>
+            </span>
+            <span id="count-resolved" class="count-num">0</span>
+          </div>
+          <ul id="redlines-resolved" class="redline-list"></ul>
+        </div>
+
+        <div class="redline-col">
+          <div class="redline-col-head">
+            <span class="badge badge-danger">
+              <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.5"></circle>
+                <path d="M6 6l4 4M10 6l-4 4"></path>
+              </svg>
+              <span>殘餘紅線</span>
+            </span>
+            <span id="count-remaining" class="count-num">0</span>
+          </div>
+          <ul id="redlines-remaining" class="redline-list"></ul>
+        </div>
+
+        <div class="redline-col">
+          <div class="redline-col-head">
+            <span class="badge badge-danger">
+              <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2L1.5 13.5h13L8 2z"></path>
+                <path d="M8 6v3.5M8 11.75h.01"></path>
+              </svg>
+              <span>新增違規</span>
+            </span>
+            <span id="count-introduced" class="count-num">0</span>
+          </div>
+          <ul id="redlines-introduced" class="redline-list"></ul>
+        </div>
+
+        <div class="redline-col">
+          <div class="redline-col-head">
+            <span class="badge badge-warn">
+              <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.5"></circle>
+                <path d="M8 5v3.5M8 11h.01"></path>
+              </svg>
+              <span>警告項目 (WARN)</span>
+            </span>
+            <span id="count-warns" class="count-num">0</span>
+          </div>
+          <ul id="redlines-warns" class="redline-list"></ul>
+        </div>
+      </div>
+
+      <div id="applied-patches-strip" class="applied-patches-strip" hidden>
+        <span class="field-label">已套用修補（記憶體快照）</span>
+        <div id="applied-patches-list" class="patch-chip-list"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="cards-panel" aria-labelledby="cards-panel-title">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h2 id="cards-panel-title" class="section-title">紅隊稽核卡片與人機決策（HITL）</h2>
+          <span id="cards-count-badge" class="meta-pill">0 張卡片</span>
+        </div>
+        <span class="meta-text">每項核准或駁回皆須填寫至少 5 字工程師決策理由，留存於稽核軌跡</span>
+      </div>
+
+      <div id="audit-cards-container" class="cards-grid">
+        <div class="empty-state" id="cards-empty-state">
+          <svg class="icon-16" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 1.5L2.5 4.5v4c0 3.2 2.3 5.5 5.5 6 3.2-.5 5.5-2.8 5.5-6v-4L8 1.5z"></path>
+            <path d="M8 5.5v3M8 10.75h.01"></path>
+          </svg>
+          <p>尚未執行紅隊稽核。請於上方控制列選擇「Live Gemini」或「離線重播 (Offline Replay)」，點擊「執行紅隊稽核」產生建議修補卡片。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="decisions-panel" aria-labelledby="decisions-panel-title">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h2 id="decisions-panel-title" class="section-title">人機決策稽核紀錄（HITL Decision Log）</h2>
+          <span id="decisions-count-badge" class="meta-pill">0 筆紀錄</span>
+        </div>
+        <span class="meta-text">僅寫入有效決策至 logs/audit_log.jsonl，空白或未滿 5 字理由將被系統拒收</span>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="decisions-panel-title" class="table-wrapper">
+        <table class="decision-table" id="decision-log-table">
+          <thead>
+            <tr>
+              <th scope="col">時間 (UTC)</th>
+              <th scope="col">卡片編號</th>
+              <th scope="col">決策</th>
+              <th scope="col">套用修補參數</th>
+              <th scope="col">工程師決策理由</th>
+            </tr>
+          </thead>
+          <tbody id="decision-log-body">
+            <tr class="empty-row">
+              <td colspan="5">尚無工程師決策紀錄。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer" role="contentinfo">
+    <div class="footer-row">
+      <p class="footer-disclosure">
+        <strong>透明揭露：</strong>本紅隊稽核台之物理求解核心引用 MIT 授權開源專案 <code>vortra-core (v1.1.1-General)</code>，並以 Google Gemini AI 輔助產生紅隊診斷卡片；所有參數變更均採確定性 SI 白名單守衛與工程師人機覆核（HITL）確認。
+      </p>
+      <p class="footer-boundary">
+        <strong>模型適用邊界：</strong>本系統採用 L1 解析物理與簡化載荷模型（caliber=bom），僅供固定翼無人機初期設計紅隊篩檢與權衡評估，不可取代高保真有限元素分析、風洞實驗或實機飛試驗證。
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
