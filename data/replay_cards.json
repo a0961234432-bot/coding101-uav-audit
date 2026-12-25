@@ -1,0 +1,45 @@
+{
+  "mode": "offline_replay",
+  "model_id": "offline-replay-v1",
+  "cards": [
+    {
+      "card_id": "RT-SPAR-01",
+      "severity": "CRITICAL",
+      "target_metric": "SF_spar",
+      "diagnosis": "基準機主樑 Tsai-Hill 安全係數 SF_spar 為 1.66，低於硬紅線門檻 2.0，在極限載荷下具翼根彎矩破壞風險。",
+      "proposed_patch": {
+        "param": "structure.spar_od_m",
+        "new_value": 0.030,
+        "unit": "m",
+        "rationale": "將碳纖主樑外徑由 24 mm 提升至 30 mm，可顯著增加截面慣性矩並將 SF_spar 提升至 2.64（>= 2.0）。"
+      },
+      "tradeoff": "主樑結構質量微幅增加，並需確認翼型 12% 厚度下之翼盒內部空間餘裕。"
+    },
+    {
+      "card_id": "RT-STAB-02",
+      "severity": "HIGH",
+      "target_metric": "SM_C1 / SM_C3",
+      "diagnosis": "基準機滿載與空載靜穩定裕度分別為 18.3% 與 21.9%，皆超過建議上限（15% / 18%），將造成俯仰過於遲鈍與配平阻力增加。",
+      "proposed_patch": {
+        "param": "tail.volume_h",
+        "new_value": 0.36,
+        "unit": "-",
+        "rationale": "將水平尾翼容積比由 0.50 調降至 0.36，可將 SM_C1 與 SM_C3 同步拉回 11.5% 與 15.1% 合格區間。"
+      },
+      "tradeoff": "低速進場時俯仰阻尼略降，需於飛試階段確認重心後限配平能力。"
+    },
+    {
+      "card_id": "RT-BATT-03",
+      "severity": "MEDIUM",
+      "target_metric": "t_real_min",
+      "diagnosis": "為保留逆風與高溫條件下之任務安全餘裕，可評估適度提升電池容量，同時檢驗比能量等比例增重對失速速度的影響。",
+      "proposed_patch": {
+        "param": "battery.capacity_ah",
+        "new_value": 12.0,
+        "unit": "Ah",
+        "rationale": "將電池容量由 10.0 Ah 提升至 12.0 Ah，並依基線比能量同步增重，以延長實際續航時間。"
+      },
+      "tradeoff": "電池質量同步增加 0.16 kg，將導致實際起飛重量與失速速度略微上升。"
+    }
+  ]
+}
